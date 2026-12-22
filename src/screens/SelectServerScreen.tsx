@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
   addButton: {
     margin: spacing.md,
     backgroundColor: colors.accent,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     padding: spacing.md,
     alignItems: 'center',
   },

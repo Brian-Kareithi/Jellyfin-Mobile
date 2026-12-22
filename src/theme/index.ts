@@ -20,7 +20,7 @@ export const colors = {
   textMuted: 'rgba(255,255,255,0.62)',
   textFaint: 'rgba(255,255,255,0.35)',
   success: palette.honeydew,
-  danger: palette.deepPurple,
+  danger: palette.white,
   pureBlack: palette.black,
 };
 

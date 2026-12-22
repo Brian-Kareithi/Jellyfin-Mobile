@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
   },
   input: {
     backgroundColor: colors.bgCard,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     padding: spacing.md,
     color: colors.text,
     fontFamily: fonts.bold,
@@ -129,11 +129,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   messageError: {
-    color: colors.accent2,
+    color: colors.danger,
   },
   button: {
     backgroundColor: colors.accent,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     padding: spacing.md,
     alignItems: 'center',
     marginTop: spacing.lg,

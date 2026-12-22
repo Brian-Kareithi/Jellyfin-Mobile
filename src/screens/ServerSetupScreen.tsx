@@ -125,7 +125,7 @@ export default function ServerSetupScreen() {
               <Text style={styles.buttonText}>Connecting…</Text>
             </>
           ) : isSuccess ? (
-            <Text style={styles.buttonText}>✓ Connected to {serverName}</Text>
+            <Text style={[styles.buttonText, styles.buttonTextSuccess]}>✓ Connected to {serverName}</Text>
           ) : (
             <Text style={styles.buttonText}>Connect</Text>
           )}
@@ -238,5 +238,8 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fonts.bold,
     fontSize: 17,
+  },
+  buttonTextSuccess: {
+    color: colors.bg,
   },
 });
