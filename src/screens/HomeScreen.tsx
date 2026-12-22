@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -22,7 +22,7 @@ import BottomNav from '../components/BottomNav';
 import FallbackImage from '../components/FallbackImage';
 import SplashLoader from '../components/SplashLoader';
 import { useCastStore } from '../store/castStore';
-import { colors, spacing, radius, fonts, typography, formatRuntime } from '../theme';
+import { useColors, spacing, radius, fonts, typography, formatRuntime, ThemeColors } from '../theme';
 
 type ViewMode = 'dashboard' | 'library';
 
@@ -65,6 +65,8 @@ function getCollectionLabel(collectionType?: string): string {
 }
 
 export default function HomeScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [heroItems, setHeroItems] = useState<MediaItem[]>([]);
   const [continueWatching, setContinueWatching] = useState<MediaItem[]>([]);
   const [nextUp, setNextUp] = useState<MediaItem[]>([]);
@@ -452,7 +454,8 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -484,12 +487,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     padding: spacing.lg,
     paddingBottom: spacing.xl,
-    backgroundColor: 'rgba(23,15,17,0.55)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
   },
   heroTitle: {
     ...typography.display,
     fontSize: 28,
-    color: colors.text,
+    color: '#ffffff',
   },
   heroMetaRow: {
     flexDirection: 'row',
@@ -498,21 +501,21 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   heroMetaText: {
-    color: colors.textMuted,
+    color: 'rgba(255,255,255,0.78)',
     fontFamily: fonts.medium,
     fontSize: 13,
   },
   heroMetaDot: {
-    color: colors.textFaint,
+    color: 'rgba(255,255,255,0.45)',
     marginHorizontal: spacing.sm,
   },
   heroRating: {
-    color: colors.accent2,
+    color: '#f2a65a',
     fontFamily: fonts.semiBold,
     fontSize: 13,
   },
   heroGenres: {
-    color: colors.textFaint,
+    color: 'rgba(255,255,255,0.6)',
     fontFamily: fonts.regular,
     fontSize: 12,
     marginTop: spacing.xs,
@@ -533,22 +536,22 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   heroPlayIcon: {
-    color: colors.accent2,
+    color: '#ffffff',
     fontSize: 14,
   },
   heroPlayText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.bold,
     fontSize: 15,
   },
   heroInfoButton: {
-    backgroundColor: 'rgba(226,252,239,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.16)',
     borderRadius: radius.pill,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
   },
   heroInfoText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.bold,
     fontSize: 15,
   },
@@ -559,12 +562,12 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: 'rgba(23,15,17,0.6)',
+    backgroundColor: 'rgba(0,0,0,0.55)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   heroPauseBadgeText: {
-    color: colors.text,
+    color: '#ffffff',
     fontSize: 22,
   },
   heroDots: {
@@ -576,10 +579,10 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(226,252,239,0.35)',
+    backgroundColor: 'rgba(255,255,255,0.35)',
   },
   heroDotActive: {
-    backgroundColor: colors.accent2,
+    backgroundColor: colors.accent,
     width: 18,
   },
   section: {
@@ -692,4 +695,5 @@ const styles = StyleSheet.create({
     marginVertical: spacing.lg,
     fontSize: 14,
   },
-});
+  });
+}

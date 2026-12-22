@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -12,7 +12,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { jellyfinApi } from '../services/jellyfinApi';
 import { MediaItem } from '../types/jellyfin';
-import { colors, spacing, radius, typography, fonts, formatRuntime } from '../theme';
+import { useColors, spacing, radius, typography, fonts, formatRuntime, ThemeColors } from '../theme';
 import { useCastStore } from '../store/castStore';
 import { useDownloadStore } from '../store/downloadStore';
 import { startDownload, cancelDownload, deleteDownload } from '../services/downloadManager';
@@ -30,6 +30,8 @@ function backdropImageUrl(item: MediaItem): string {
 export default function ItemDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [item, setItem] = useState<MediaItem | null>(null);
   const [seasons, setSeasons] = useState<MediaItem[]>([]);
@@ -316,7 +318,8 @@ export default function ItemDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -358,7 +361,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   circleButtonText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.bold,
     fontSize: 18,
   },
@@ -432,11 +435,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   playButtonIcon: {
-    color: colors.accent2,
+    color: '#ffffff',
     fontSize: 16,
   },
   playButtonText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.bold,
     fontSize: 17,
   },
@@ -506,7 +509,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   seasonTabTextSelected: {
-    color: colors.accent2,
+    color: '#ffffff',
   },
   episodeList: {
     gap: spacing.md,
@@ -551,4 +554,5 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     lineHeight: 16,
   },
-});
+  });
+}

@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   errorText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.medium,
     fontSize: 15,
     textAlign: 'center',
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   errorButtonText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.bold,
   },
   closeBar: {
@@ -161,11 +161,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   closeButtonText: {
-    color: colors.text,
+    color: '#ffffff',
     fontSize: 18,
   },
   titleText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.semiBold,
     fontSize: 15,
     flex: 1,

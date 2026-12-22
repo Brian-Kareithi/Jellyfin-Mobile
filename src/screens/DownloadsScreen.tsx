@@ -1,11 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useDownloadStore } from '../store/downloadStore';
 import { cancelDownload, deleteDownload } from '../services/downloadManager';
 import { jellyfinApi } from '../services/jellyfinApi';
 import { DownloadRecord } from '../types/jellyfin';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, ThemeColors } from '../theme';
 import TopBar from '../components/TopBar';
 import BottomNav from '../components/BottomNav';
 import FallbackImage from '../components/FallbackImage';
@@ -19,6 +19,8 @@ function formatBytes(bytes?: number): string {
 
 export default function DownloadsScreen() {
   const router = useRouter();
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const downloads = useDownloadStore((s) => s.downloads).sort((a, b) => b.createdAt - a.createdAt);
 
   const handleDelete = (item: DownloadRecord) => {
@@ -92,7 +94,8 @@ export default function DownloadsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -174,4 +177,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
   },
-});
+  });
+}

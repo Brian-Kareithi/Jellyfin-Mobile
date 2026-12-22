@@ -1,14 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { jellyfinApi } from '../services/jellyfinApi';
 import { SystemInfo, SessionInfo, UserDto } from '../types/jellyfin';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, ThemeColors } from '../theme';
 import SplashLoader from '../components/SplashLoader';
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [serverInfo, setServerInfo] = useState<SystemInfo | null>(null);
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [users, setUsers] = useState<UserDto[]>([]);
@@ -87,7 +89,8 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -168,4 +171,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 13,
   },
-});
+  });
+}
