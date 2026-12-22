@@ -198,9 +198,12 @@ class JellyfinApi {
   }
 
   async getNextUp(): Promise<MediaItem[]> {
-    const qs = `userId=${encodeURIComponent(this.userId)}&Limit=20&Fields=PrimaryImageAspectRatio,UserData`;
+    const qs = `userId=${encodeURIComponent(this.userId)}&Limit=20&Fields=PrimaryImageAspectRatio,UserData&EnableResumable=false`;
     const data = await this.apiFetch<{ Items: MediaItem[] }>(`Shows/NextUp?${qs}`);
-    return data.Items || [];
+    const items = data.Items || [];
+    // Belt-and-suspenders: an in-progress (partially watched) episode belongs in
+    // Continue Watching, not Next Up, regardless of what the server includes here.
+    return items.filter((item) => !item.UserData?.PlaybackPositionTicks);
   }
 
   async search(term: string): Promise<MediaItem[]> {
@@ -271,6 +274,12 @@ class JellyfinApi {
 
   getImageUrl(itemId: string, type: 'Primary' | 'Backdrop' | 'Thumb' = 'Primary', quality = 90): string {
     const base = this.buildUrl(`Items/${itemId}/Images/${type}?Quality=${quality}`);
+    if (!this.accessToken) return base;
+    return `${base}&Token=${this.accessToken}`;
+  }
+
+  getUserImageUrl(userId: string, quality = 90): string {
+    const base = this.buildUrl(`Users/${userId}/Images/Primary?Quality=${quality}`);
     if (!this.accessToken) return base;
     return `${base}&Token=${this.accessToken}`;
   }
