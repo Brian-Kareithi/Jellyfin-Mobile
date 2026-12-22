@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import { AppState, User } from '../types/jellyfin';
+import { jellyfinApi } from '../services/jellyfinApi';
 
 interface AuthStore extends AppState {
   setServerUrl: (url: string) => void;
@@ -45,6 +46,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
     
     if (accessToken && userStr && serverUrl) {
       const user = JSON.parse(userStr);
+      jellyfinApi.restoreSession(serverUrl, accessToken, user.Id);
       set({ accessToken, user, serverUrl, isAuthenticated: true });
     }
   },

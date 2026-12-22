@@ -1,4 +1,4 @@
-import { AuthResponse, MediaItem, Library, SystemInfo, UserDto } from '../types/jellyfin';
+import { AuthResponse, MediaItem, Library, SystemInfo, UserDto, SessionInfo, QuickConnectResult } from '../types/jellyfin';
 
 const APP_NAME = 'JellyfinMobile';
 const APP_VERSION = '1.0.0';
@@ -8,6 +8,7 @@ const DEVICE_ID = 'jellyfin-mobile-001';
 class JellyfinApi {
   private serverUrl: string = '';
   private accessToken: string = '';
+  private userId: string = '';
 
   private buildAuthHeader(token?: string): string {
     const parts = [
@@ -46,6 +47,10 @@ class JellyfinApi {
 
     const contentType = res.headers.get('content-type') || '';
 
+    if (res.status === 204) {
+      return undefined as T;
+    }
+
     if (!res.ok || !contentType.includes('json')) {
       const text = await res.text().catch(() => '');
       const err: any = new Error(
@@ -64,9 +69,15 @@ class JellyfinApi {
     return res.json();
   }
 
-  initialize(serverUrl: string, accessToken?: string) {
+  initialize(serverUrl: string, accessToken?: string, userId?: string) {
     this.serverUrl = serverUrl.replace(/\/$/, '');
     if (accessToken !== undefined) this.accessToken = accessToken;
+    if (userId !== undefined) this.userId = userId;
+  }
+
+  /** Restores a previously authenticated session (e.g. after an app restart). */
+  restoreSession(serverUrl: string, accessToken: string, userId: string) {
+    this.initialize(serverUrl, accessToken, userId);
   }
 
   async testConnection(serverUrl: string): Promise<{ ServerName: string; Version: string }> {
@@ -119,7 +130,7 @@ class JellyfinApi {
 
     const data = await res.json();
     this.accessToken = data.AccessToken;
-    this.initialize(serverUrl, this.accessToken);
+    this.initialize(serverUrl, this.accessToken, data.User.Id);
     return data;
   }
 
@@ -138,6 +149,7 @@ class JellyfinApi {
 
   async getMediaItems(parentId?: string): Promise<MediaItem[]> {
     const params: any = {
+      userId: this.userId,
       Fields: 'PrimaryImageAspectRatio,UserData,BasicSyncInfo',
       Recursive: true,
       Limit: 50,
@@ -145,26 +157,116 @@ class JellyfinApi {
       EnableImageTypes: 'Primary,Backdrop,Thumb',
     };
     if (parentId) params.ParentId = parentId;
-    const qs = Object.entries(params).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
+    const qs = Object.entries(params).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&');
     const data = await this.apiFetch<{ Items: MediaItem[] }>(`Items?${qs}`);
     return data.Items || [];
   }
 
   async getLatestMedia(parentId?: string): Promise<MediaItem[]> {
     const params: any = {
+      userId: this.userId,
       Fields: 'PrimaryImageAspectRatio,UserData,BasicSyncInfo',
       Limit: 20,
       ImageTypeLimit: 1,
       EnableImageTypes: 'Primary',
     };
     if (parentId) params.ParentId = parentId;
-    const qs = Object.entries(params).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join('&');
+    const qs = Object.entries(params).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&');
     return this.apiFetch<MediaItem[]>(`Items/Latest?${qs}`);
   }
 
   async getContinueWatching(): Promise<MediaItem[]> {
-    const data = await this.apiFetch<{ Items: MediaItem[] }>('Users/Items/Resume', { body: undefined });
+    const qs = `userId=${encodeURIComponent(this.userId)}&Fields=PrimaryImageAspectRatio,UserData,BasicSyncInfo`;
+    const data = await this.apiFetch<{ Items: MediaItem[] }>(`UserItems/Resume?${qs}`);
     return data.Items || [];
+  }
+
+  async getItem(itemId: string): Promise<MediaItem> {
+    const qs = `userId=${encodeURIComponent(this.userId)}&Fields=Overview,Genres,People,MediaSources,Studios,Taglines`;
+    return this.apiFetch<MediaItem>(`Items/${itemId}?${qs}`);
+  }
+
+  async getSeasons(seriesId: string): Promise<MediaItem[]> {
+    const data = await this.apiFetch<{ Items: MediaItem[] }>(`Shows/${seriesId}/Seasons?userId=${encodeURIComponent(this.userId)}`);
+    return data.Items || [];
+  }
+
+  async getEpisodes(seriesId: string, seasonId: string): Promise<MediaItem[]> {
+    const qs = `seasonId=${encodeURIComponent(seasonId)}&userId=${encodeURIComponent(this.userId)}&Fields=Overview,PrimaryImageAspectRatio,UserData`;
+    const data = await this.apiFetch<{ Items: MediaItem[] }>(`Shows/${seriesId}/Episodes?${qs}`);
+    return data.Items || [];
+  }
+
+  async getNextUp(): Promise<MediaItem[]> {
+    const qs = `userId=${encodeURIComponent(this.userId)}&Limit=20&Fields=PrimaryImageAspectRatio,UserData`;
+    const data = await this.apiFetch<{ Items: MediaItem[] }>(`Shows/NextUp?${qs}`);
+    return data.Items || [];
+  }
+
+  async search(term: string): Promise<MediaItem[]> {
+    if (!term.trim()) return [];
+    const qs = [
+      `searchTerm=${encodeURIComponent(term)}`,
+      `userId=${encodeURIComponent(this.userId)}`,
+      'Recursive=true',
+      'IncludeItemTypes=Movie,Series,Episode',
+      'Limit=30',
+      'Fields=PrimaryImageAspectRatio,UserData',
+    ].join('&');
+    const data = await this.apiFetch<{ Items: MediaItem[] }>(`Items?${qs}`);
+    return data.Items || [];
+  }
+
+  /** Sessions this user is allowed to remote-control (for "Cast to device"). */
+  async getControllableSessions(): Promise<SessionInfo[]> {
+    const qs = `ControllableByUserId=${encodeURIComponent(this.userId)}`;
+    return this.apiFetch<SessionInfo[]>(`Sessions?${qs}`);
+  }
+
+  async getAllSessions(): Promise<SessionInfo[]> {
+    return this.apiFetch<SessionInfo[]>('Sessions');
+  }
+
+  async playOnSession(sessionId: string, itemId: string): Promise<void> {
+    await this.apiFetch(`Sessions/${sessionId}/Playing?ItemIds=${encodeURIComponent(itemId)}&PlayCommand=PlayNow`, {
+      method: 'POST',
+    });
+  }
+
+  async quickConnectInitiate(): Promise<QuickConnectResult> {
+    return this.apiFetch<QuickConnectResult>('QuickConnect/Initiate', { method: 'POST' });
+  }
+
+  async quickConnectAuthorize(code: string): Promise<boolean> {
+    const result = await this.apiFetch<boolean>(`QuickConnect/Authorize?Code=${encodeURIComponent(code)}`, {
+      method: 'POST',
+    });
+    return !!result;
+  }
+
+  async listUsers(): Promise<UserDto[]> {
+    return this.apiFetch<UserDto[]>('Users');
+  }
+
+  async reportPlaybackStart(itemId: string): Promise<void> {
+    await this.apiFetch('Sessions/Playing', {
+      method: 'POST',
+      body: { ItemId: itemId, PositionTicks: 0 },
+    }).catch(() => {});
+  }
+
+  async reportPlaybackProgress(itemId: string, positionTicks: number, isPaused = false): Promise<void> {
+    await this.apiFetch('Sessions/Playing/Progress', {
+      method: 'POST',
+      body: { ItemId: itemId, PositionTicks: positionTicks, IsPaused: isPaused },
+    }).catch(() => {});
+  }
+
+  async reportPlaybackStopped(itemId: string, positionTicks: number): Promise<void> {
+    await this.apiFetch('Sessions/Playing/Stopped', {
+      method: 'POST',
+      body: { ItemId: itemId, PositionTicks: positionTicks },
+    }).catch(() => {});
   }
 
   getImageUrl(itemId: string, type: 'Primary' | 'Backdrop' | 'Thumb' = 'Primary', quality = 90): string {
@@ -185,6 +287,14 @@ class JellyfinApi {
 
   getServerUrl(): string {
     return this.serverUrl;
+  }
+
+  getUserId(): string {
+    return this.userId;
+  }
+
+  getDownloadUrl(itemId: string): string {
+    return this.getStreamUrl(itemId);
   }
 }
 
