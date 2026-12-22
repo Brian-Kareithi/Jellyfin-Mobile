@@ -1,13 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useServersStore, KnownServer } from '../store/serversStore';
 import { useAuthStore } from '../store/authStore';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, ThemeColors } from '../theme';
 
 export default function SelectServerScreen() {
   const router = useRouter();
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const { servers, load, forget } = useServersStore();
   const { serverUrl, logout, setServerUrl } = useAuthStore();
 
@@ -73,7 +75,8 @@ export default function SelectServerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -143,8 +146,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   addButtonText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.bold,
     fontSize: 16,
   },
-});
+  });
+}

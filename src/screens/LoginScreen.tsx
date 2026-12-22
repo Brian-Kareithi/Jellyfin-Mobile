@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,14 +9,16 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { jellyfinApi } from '../services/jellyfinApi';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, shadow, ThemeColors } from '../theme';
 
 export default function LoginScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -70,14 +72,14 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.backdropAccent} pointerEvents="none" />
-
       <TouchableOpacity onPress={handleBack} style={styles.backButton} activeOpacity={0.8}>
         <Text style={styles.backButtonText}>{'<'}</Text>
       </TouchableOpacity>
 
-      <View style={styles.logoMark}>
-        <Image source={require('../../assets/adaptive-icon.png')} style={styles.logoMarkImage} />
+      <View style={styles.brand}>
+        <Text style={styles.wordmark}>
+          jellyfin<Text style={styles.wordmarkDot}>·</Text>mobile
+        </Text>
       </View>
 
       <View style={styles.card}>
@@ -115,7 +117,7 @@ export default function LoginScreen() {
           activeOpacity={0.85}
         >
           {loading ? (
-            <ActivityIndicator color={colors.text} />
+            <ActivityIndicator color="#ffffff" />
           ) : (
             <Text style={styles.buttonText}>Sign In</Text>
           )}
@@ -125,104 +127,97 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    justifyContent: 'center',
-    padding: spacing.lg,
-    overflow: 'hidden',
-  },
-  backdropAccent: {
-    position: 'absolute',
-    top: -140,
-    alignSelf: 'center',
-    width: 420,
-    height: 420,
-    borderRadius: 210,
-    backgroundColor: colors.bgElevated,
-    opacity: 0.6,
-  },
-  backButton: {
-    position: 'absolute',
-    top: spacing.xl,
-    left: spacing.lg,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.bgCard,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  backButtonText: {
-    color: colors.text,
-    fontFamily: fonts.bold,
-    fontSize: 18,
-  },
-  logoMark: {
-    alignSelf: 'center',
-    width: 88,
-    height: 88,
-    borderRadius: radius.lg,
-    backgroundColor: colors.bgCard,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-  },
-  logoMarkImage: {
-    width: 62,
-    height: 62,
-  },
-  card: {
-    backgroundColor: colors.bgCard,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-  },
-  title: {
-    fontFamily: fonts.extraBold,
-    fontSize: 28,
-    color: colors.text,
-    marginBottom: spacing.sm,
-    textAlign: 'center',
-  },
-  serverChip: {
-    alignSelf: 'center',
-    backgroundColor: colors.bgElevated,
-    borderRadius: radius.pill,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.lg,
-    maxWidth: '100%',
-  },
-  serverChipText: {
-    fontFamily: fonts.medium,
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  input: {
-    backgroundColor: colors.bgElevated,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    padding: spacing.md,
-    color: colors.text,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-    marginBottom: spacing.md,
-  },
-  button: {
-    backgroundColor: colors.accent,
-    borderRadius: radius.pill,
-    padding: spacing.md,
-    alignItems: 'center',
-    marginTop: spacing.xs,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: colors.text,
-    fontFamily: fonts.bold,
-    fontSize: 18,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      justifyContent: 'center',
+      padding: spacing.lg,
+    },
+    backButton: {
+      position: 'absolute',
+      top: spacing.xl,
+      left: spacing.lg,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.bgCard,
+      justifyContent: 'center',
+      alignItems: 'center',
+      ...shadow.button,
+    },
+    backButtonText: {
+      color: colors.text,
+      fontFamily: fonts.bold,
+      fontSize: 18,
+    },
+    brand: {
+      alignItems: 'center',
+      marginBottom: spacing.lg,
+    },
+    wordmark: {
+      fontFamily: fonts.extraBold,
+      fontSize: 24,
+      color: colors.text,
+      letterSpacing: 0.3,
+    },
+    wordmarkDot: {
+      color: colors.accent,
+    },
+    card: {
+      backgroundColor: colors.bgCard,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      ...shadow.card,
+    },
+    title: {
+      fontFamily: fonts.extraBold,
+      fontSize: 28,
+      color: colors.text,
+      marginBottom: spacing.sm,
+      textAlign: 'center',
+    },
+    serverChip: {
+      alignSelf: 'center',
+      backgroundColor: colors.bg,
+      borderRadius: radius.pill,
+      paddingVertical: spacing.xs,
+      paddingHorizontal: spacing.md,
+      marginBottom: spacing.lg,
+      maxWidth: '100%',
+    },
+    serverChipText: {
+      fontFamily: fonts.medium,
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    input: {
+      backgroundColor: colors.bg,
+      borderRadius: radius.md,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      padding: spacing.md,
+      color: colors.text,
+      fontFamily: fonts.medium,
+      fontSize: 16,
+      marginBottom: spacing.md,
+    },
+    button: {
+      backgroundColor: colors.accent,
+      borderRadius: radius.pill,
+      padding: spacing.md,
+      alignItems: 'center',
+      marginTop: spacing.xs,
+      ...shadow.button,
+    },
+    buttonDisabled: {
+      opacity: 0.6,
+    },
+    buttonText: {
+      color: '#ffffff',
+      fontFamily: fonts.bold,
+      fontSize: 18,
+    },
+  });
+}

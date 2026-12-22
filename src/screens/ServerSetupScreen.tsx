@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -8,17 +8,19 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { useServersStore } from '../store/serversStore';
 import { jellyfinApi } from '../services/jellyfinApi';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, shadow, ThemeColors } from '../theme';
 
 type ConnectionState = 'idle' | 'checking' | 'success' | 'error';
 
 export default function ServerSetupScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const [serverUrl, setServerUrl] = useState('');
   const [state, setState] = useState<ConnectionState>('idle');
   const [serverName, setServerName] = useState('');
@@ -75,13 +77,11 @@ export default function ServerSetupScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.backdropAccent} pointerEvents="none" />
-
       <View style={styles.brand}>
-        <View style={styles.logoMark}>
-          <Image source={require('../../assets/adaptive-icon.png')} style={styles.logoMarkImage} />
-        </View>
-        <Text style={styles.wordmark}>JellyfinMobile</Text>
+        <Text style={styles.wordmark}>
+          jellyfin<Text style={styles.wordmarkDot}>·</Text>mobile
+        </Text>
+        <Text style={styles.credit}>crafted by Brian</Text>
       </View>
 
       <View style={styles.card}>
@@ -135,111 +135,100 @@ export default function ServerSetupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.bg,
-    justifyContent: 'center',
-    padding: spacing.lg,
-    overflow: 'hidden',
-  },
-  backdropAccent: {
-    position: 'absolute',
-    top: -140,
-    alignSelf: 'center',
-    width: 420,
-    height: 420,
-    borderRadius: 210,
-    backgroundColor: colors.bgElevated,
-    opacity: 0.6,
-  },
-  brand: {
-    alignItems: 'center',
-    marginBottom: spacing.xl,
-  },
-  logoMark: {
-    width: 96,
-    height: 96,
-    borderRadius: radius.lg,
-    backgroundColor: colors.bgCard,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  logoMarkImage: {
-    width: 68,
-    height: 68,
-  },
-  wordmark: {
-    fontFamily: fonts.extraBold,
-    fontSize: 24,
-    color: colors.text,
-    letterSpacing: 0.5,
-  },
-  card: {
-    backgroundColor: colors.bgCard,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-  },
-  title: {
-    fontFamily: fonts.bold,
-    fontSize: 24,
-    color: colors.text,
-    marginBottom: spacing.xs,
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 15,
-    color: colors.textMuted,
-    marginBottom: spacing.lg,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  input: {
-    backgroundColor: colors.bgElevated,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    padding: spacing.md,
-    color: colors.text,
-    fontFamily: fonts.medium,
-    fontSize: 16,
-  },
-  inputError: {
-    borderColor: colors.danger,
-  },
-  inputSuccess: {
-    borderColor: colors.success,
-  },
-  errorText: {
-    fontFamily: fonts.medium,
-    color: colors.danger,
-    fontSize: 13,
-    marginTop: spacing.sm,
-    lineHeight: 18,
-  },
-  button: {
-    flexDirection: 'row',
-    backgroundColor: colors.accent,
-    borderRadius: radius.pill,
-    padding: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.lg,
-  },
-  buttonSuccess: {
-    backgroundColor: colors.success,
-  },
-  buttonBusy: {
-    opacity: 0.9,
-  },
-  buttonText: {
-    color: colors.text,
-    fontFamily: fonts.bold,
-    fontSize: 17,
-  },
-  buttonTextSuccess: {
-    color: colors.bg,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.bg,
+      justifyContent: 'center',
+      padding: spacing.lg,
+    },
+    brand: {
+      alignItems: 'center',
+      marginBottom: spacing.xl,
+    },
+    wordmark: {
+      fontFamily: fonts.extraBold,
+      fontSize: 28,
+      color: colors.text,
+      letterSpacing: 0.3,
+    },
+    wordmarkDot: {
+      color: colors.accent,
+    },
+    credit: {
+      fontFamily: fonts.medium,
+      fontSize: 12,
+      color: colors.textFaint,
+      marginTop: spacing.xs,
+    },
+    card: {
+      backgroundColor: colors.bgCard,
+      borderRadius: radius.lg,
+      padding: spacing.lg,
+      ...shadow.card,
+    },
+    title: {
+      fontFamily: fonts.bold,
+      fontSize: 24,
+      color: colors.text,
+      marginBottom: spacing.xs,
+      textAlign: 'center',
+    },
+    subtitle: {
+      fontFamily: fonts.regular,
+      fontSize: 15,
+      color: colors.textMuted,
+      marginBottom: spacing.lg,
+      textAlign: 'center',
+      lineHeight: 20,
+    },
+    input: {
+      backgroundColor: colors.bg,
+      borderRadius: radius.md,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      padding: spacing.md,
+      color: colors.text,
+      fontFamily: fonts.medium,
+      fontSize: 16,
+    },
+    inputError: {
+      borderColor: colors.danger,
+    },
+    inputSuccess: {
+      borderColor: colors.success,
+    },
+    errorText: {
+      fontFamily: fonts.medium,
+      color: colors.danger,
+      fontSize: 13,
+      marginTop: spacing.sm,
+      lineHeight: 18,
+    },
+    button: {
+      flexDirection: 'row',
+      backgroundColor: colors.accent,
+      borderRadius: radius.pill,
+      padding: spacing.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: spacing.lg,
+      ...shadow.button,
+    },
+    buttonSuccess: {
+      backgroundColor: colors.success,
+    },
+    buttonBusy: {
+      opacity: 0.9,
+    },
+    buttonText: {
+      color: '#ffffff',
+      fontFamily: fonts.bold,
+      fontSize: 17,
+    },
+    buttonTextSuccess: {
+      color: colors.pureBlack,
+    },
+  });
+}

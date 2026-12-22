@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { jellyfinApi } from '../services/jellyfinApi';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, ThemeColors } from '../theme';
 
 type Status = 'idle' | 'loading' | 'success' | 'error';
 
 export default function QuickConnectScreen() {
   const router = useRouter();
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [code, setCode] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [message, setMessage] = useState('');
@@ -70,7 +72,7 @@ export default function QuickConnectScreen() {
           disabled={status === 'loading' || !code.trim()}
         >
           {status === 'loading' ? (
-            <ActivityIndicator color={colors.text} />
+            <ActivityIndicator color="#ffffff" />
           ) : (
             <Text style={styles.buttonText}>Authorize device</Text>
           )}
@@ -80,7 +82,8 @@ export default function QuickConnectScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -139,8 +142,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   buttonText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.bold,
     fontSize: 16,
   },
-});
+  });
+}
