@@ -15,6 +15,7 @@ import { jellyfinApi } from '../services/jellyfinApi';
 import { SystemInfo, UserDto, Library } from '../types/jellyfin';
 import { colors, spacing, radius, fonts, typography } from '../theme';
 import FallbackImage from '../components/FallbackImage';
+import SplashLoader from '../components/SplashLoader';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -91,11 +92,7 @@ export default function SettingsScreen() {
   };
 
   if (loading) {
-    return (
-      <View style={[styles.container, styles.centered]}>
-        <ActivityIndicator size="large" color={colors.accent2} />
-      </View>
-    );
+    return <SplashLoader />;
   }
 
   return (

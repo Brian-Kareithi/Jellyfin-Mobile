@@ -68,12 +68,15 @@ export default function ServerSetupScreen() {
 
   const isChecking = state === 'checking';
   const isSuccess = state === 'success';
+  const isError = state === 'error';
 
   return (
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <View style={styles.backdropAccent} pointerEvents="none" />
+
       <View style={styles.brand}>
         <View style={styles.logoMark}>
           <Image source={require('../../assets/adaptive-icon.png')} style={styles.logoMarkImage} />
@@ -83,10 +86,10 @@ export default function ServerSetupScreen() {
 
       <View style={styles.card}>
         <Text style={styles.title}>Connect to your server</Text>
-        <Text style={styles.subtitle}>Enter your Jellyfin server address</Text>
+        <Text style={styles.subtitle}>Enter your Jellyfin server address to get started</Text>
 
         <TextInput
-          style={[styles.input, state === 'error' && styles.inputError]}
+          style={[styles.input, isError && styles.inputError, isSuccess && styles.inputSuccess]}
           placeholder="servername:8096 or 192.168.1.100:8096"
           placeholderTextColor={colors.textFaint}
           value={serverUrl}
@@ -102,7 +105,7 @@ export default function ServerSetupScreen() {
           onSubmitEditing={handleConnect}
         />
 
-        {state === 'error' && errorMessage ? (
+        {isError && errorMessage ? (
           <Text style={styles.errorText}>{errorMessage}</Text>
         ) : null}
 
@@ -122,7 +125,7 @@ export default function ServerSetupScreen() {
               <Text style={styles.buttonText}>Connecting…</Text>
             </>
           ) : isSuccess ? (
-            <Text style={styles.buttonText}>Connected to {serverName}</Text>
+            <Text style={styles.buttonText}>✓ Connected to {serverName}</Text>
           ) : (
             <Text style={styles.buttonText}>Connect</Text>
           )}
@@ -138,14 +141,25 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     justifyContent: 'center',
     padding: spacing.lg,
+    overflow: 'hidden',
+  },
+  backdropAccent: {
+    position: 'absolute',
+    top: -140,
+    alignSelf: 'center',
+    width: 420,
+    height: 420,
+    borderRadius: 210,
+    backgroundColor: colors.bgElevated,
+    opacity: 0.6,
   },
   brand: {
     alignItems: 'center',
     marginBottom: spacing.xl,
   },
   logoMark: {
-    width: 88,
-    height: 88,
+    width: 96,
+    height: 96,
     borderRadius: radius.lg,
     backgroundColor: colors.bgCard,
     justifyContent: 'center',
@@ -153,12 +167,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   logoMarkImage: {
-    width: 64,
-    height: 64,
+    width: 68,
+    height: 68,
   },
   wordmark: {
     fontFamily: fonts.extraBold,
-    fontSize: 22,
+    fontSize: 24,
     color: colors.text,
     letterSpacing: 0.5,
   },
@@ -180,12 +194,13 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginBottom: spacing.lg,
     textAlign: 'center',
+    lineHeight: 20,
   },
   input: {
     backgroundColor: colors.bgElevated,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     padding: spacing.md,
     color: colors.text,
     fontFamily: fonts.medium,
@@ -193,6 +208,9 @@ const styles = StyleSheet.create({
   },
   inputError: {
     borderColor: colors.danger,
+  },
+  inputSuccess: {
+    borderColor: colors.success,
   },
   errorText: {
     fontFamily: fonts.medium,
@@ -204,11 +222,11 @@ const styles = StyleSheet.create({
   button: {
     flexDirection: 'row',
     backgroundColor: colors.accent,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     padding: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
   },
   buttonSuccess: {
     backgroundColor: colors.success,

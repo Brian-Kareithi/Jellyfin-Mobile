@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { jellyfinApi } from '../services/jellyfinApi';
 import { SystemInfo, SessionInfo, UserDto } from '../types/jellyfin';
 import { colors, spacing, radius, fonts } from '../theme';
+import SplashLoader from '../components/SplashLoader';
 
 export default function DashboardScreen() {
   const router = useRouter();
@@ -37,7 +38,7 @@ export default function DashboardScreen() {
       </SafeAreaView>
 
       {loading ? (
-        <ActivityIndicator color={colors.accent2} style={{ marginTop: spacing.xl }} />
+        <SplashLoader />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           <View style={styles.section}>

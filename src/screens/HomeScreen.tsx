@@ -20,6 +20,8 @@ import { useLibraryOrderStore, applyLibraryOrder } from '../store/libraryOrderSt
 import TopBar from '../components/TopBar';
 import BottomNav from '../components/BottomNav';
 import FallbackImage from '../components/FallbackImage';
+import SplashLoader from '../components/SplashLoader';
+import { useCastStore } from '../store/castStore';
 import { colors, spacing, radius, fonts, typography, formatRuntime } from '../theme';
 
 type ViewMode = 'dashboard' | 'library';
@@ -27,10 +29,21 @@ type ViewMode = 'dashboard' | 'library';
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const HERO_HEIGHT = SCREEN_HEIGHT * 0.72;
 const HERO_INTERVAL_MS = 2200;
+const HERO_SHUFFLE_MS = 3 * 60 * 1000;
+const HERO_POOL_SIZE = 20;
 
 function heroImageUrl(item: MediaItem): string {
   const hasBackdrop = (item.BackdropImageTags && item.BackdropImageTags.length > 0) || !!item.ImageTags?.Backdrop;
   return jellyfinApi.getImageUrl(item.Id, hasBackdrop ? 'Backdrop' : 'Primary');
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const result = [...arr];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 }
 
 const COLLECTION_LABELS: Record<string, string> = {
@@ -67,6 +80,7 @@ export default function HomeScreen() {
   const [heroPaused, setHeroPaused] = useState(false);
   const heroScrollRef = useRef<ScrollViewInstance>(null);
   const router = useRouter();
+  const castTarget = useCastStore((s) => s.target);
   const { order: libraryOrder, load: loadLibraryOrder } = useLibraryOrderStore();
 
   useEffect(() => {
@@ -81,12 +95,35 @@ export default function HomeScreen() {
     return () => clearInterval(timer);
   }, [heroItems.length, heroPaused]);
 
+  // Reshuffle the hero order every few minutes so the loop doesn't feel repetitive.
+  useEffect(() => {
+    if (heroItems.length <= 1) return;
+    const timer = setInterval(() => {
+      setHeroItems((prev) => shuffle(prev));
+      setHeroIndex(0);
+      heroScrollRef.current?.scrollTo({ x: 0, animated: false });
+    }, HERO_SHUFFLE_MS);
+    return () => clearInterval(timer);
+  }, [heroItems.length]);
+
   const handleHeroMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
     setHeroIndex(index);
   };
 
   const toggleHeroPause = () => setHeroPaused((p) => !p);
+
+  const handleHeroPlay = (item: MediaItem) => {
+    if (item.Type === 'Series') {
+      router.push(`/item/${item.Id}`);
+      return;
+    }
+    if (castTarget) {
+      jellyfinApi.playOnSession(castTarget.sessionId, item.Id).catch(() => {});
+      return;
+    }
+    router.push(`/player/${item.Id}`);
+  };
 
   const loadData = useCallback(async () => {
     try {
@@ -120,8 +157,17 @@ export default function HomeScreen() {
         ].filter((s) => s.data.length > 0)
       );
 
-      const featured = allRecent.filter((i) => i.Type === 'Movie' || i.Type === 'Series').slice(0, 5);
-      setHeroItems(featured.length > 0 ? featured : allRecent.slice(0, 5));
+      const seen = new Set<string>();
+      const pool: MediaItem[] = [];
+      for (const candidate of [...allRecent, ...movieRecent, ...tvRecent]) {
+        if (candidate.Type !== 'Movie' && candidate.Type !== 'Series') continue;
+        if (seen.has(candidate.Id)) continue;
+        seen.add(candidate.Id);
+        pool.push(candidate);
+        if (pool.length >= HERO_POOL_SIZE) break;
+      }
+      setHeroItems(shuffle(pool.length > 0 ? pool : allRecent.slice(0, HERO_POOL_SIZE)));
+      setHeroIndex(0);
     } catch (error: any) {
       const status = error?.status || '';
       const body = error?.body || '';
@@ -307,11 +353,13 @@ export default function HomeScreen() {
                   <View style={styles.heroButtonRow}>
                     <TouchableOpacity
                       style={styles.heroPlayButton}
-                      onPress={() => router.push(`/player/${item.Id}`)}
+                      onPress={() => handleHeroPlay(item)}
                       activeOpacity={0.85}
                     >
                       <Text style={styles.heroPlayIcon}>▶</Text>
-                      <Text style={styles.heroPlayText}>Play</Text>
+                      <Text style={styles.heroPlayText}>
+                        {item.Type === 'Series' ? 'Episodes' : 'Play'}
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={styles.heroInfoButton}
@@ -335,9 +383,7 @@ export default function HomeScreen() {
       <TopBar />
 
       {loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.accent2} />
-        </View>
+        <SplashLoader />
       ) : viewMode === 'dashboard' ? (
         <ScrollView
           style={styles.content}

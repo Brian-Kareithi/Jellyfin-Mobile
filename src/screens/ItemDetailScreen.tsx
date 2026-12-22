@@ -17,6 +17,7 @@ import { useCastStore } from '../store/castStore';
 import { useDownloadStore } from '../store/downloadStore';
 import { startDownload, cancelDownload, deleteDownload } from '../services/downloadManager';
 import FallbackImage from '../components/FallbackImage';
+import SplashLoader from '../components/SplashLoader';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const HERO_HEIGHT = SCREEN_WIDTH * 0.65;
@@ -112,11 +113,7 @@ export default function ItemDetailScreen() {
   };
 
   if (loading) {
-    return (
-      <View style={[styles.container, styles.centered]}>
-        <ActivityIndicator size="large" color={colors.accent} />
-      </View>
-    );
+    return <SplashLoader />;
   }
 
   if (!item) {
