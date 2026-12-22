@@ -9,10 +9,12 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { jellyfinApi } from '../services/jellyfinApi';
+import { colors, spacing, radius, fonts } from '../theme';
 
 export default function LoginScreen() {
   const [username, setUsername] = useState('');
@@ -68,6 +70,10 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <View style={styles.logoMark}>
+        <Image source={require('../../assets/adaptive-icon.png')} style={styles.logoMarkImage} />
+      </View>
+
       <View style={styles.card}>
         <TouchableOpacity onPress={handleBack} style={styles.backButton}>
           <Text style={styles.backText}>{'< Back'}</Text>
@@ -79,7 +85,7 @@ export default function LoginScreen() {
         <TextInput
           style={styles.input}
           placeholder="Username"
-          placeholderTextColor="#666"
+          placeholderTextColor={colors.textFaint}
           value={username}
           onChangeText={setUsername}
           autoCapitalize="none"
@@ -90,7 +96,7 @@ export default function LoginScreen() {
         <TextInput
           style={styles.input}
           placeholder="Password"
-          placeholderTextColor="#666"
+          placeholderTextColor={colors.textFaint}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -102,9 +108,10 @@ export default function LoginScreen() {
           style={[styles.button, loading && styles.buttonDisabled]}
           onPress={handleLogin}
           disabled={loading}
+          activeOpacity={0.85}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={colors.text} />
           ) : (
             <Text style={styles.buttonText}>Sign In</Text>
           )}
@@ -117,56 +124,75 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: colors.bg,
     justifyContent: 'center',
-    padding: 20,
+    padding: spacing.lg,
+  },
+  logoMark: {
+    alignSelf: 'center',
+    width: 80,
+    height: 80,
+    borderRadius: radius.lg,
+    backgroundColor: colors.bgCard,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  logoMarkImage: {
+    width: 56,
+    height: 56,
   },
   card: {
-    backgroundColor: '#1a1a1a',
-    borderRadius: 12,
-    padding: 24,
+    backgroundColor: colors.bgCard,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
   },
   backButton: {
-    marginBottom: 16,
+    marginBottom: spacing.md,
   },
   backText: {
-    color: '#00acc1',
+    color: colors.accent2,
+    fontFamily: fonts.semiBold,
     fontSize: 16,
   },
   title: {
+    fontFamily: fonts.extraBold,
     fontSize: 28,
-    fontWeight: 'bold',
-    color: '#fff',
-    marginBottom: 8,
+    color: colors.text,
+    marginBottom: spacing.xs,
     textAlign: 'center',
   },
   subtitle: {
+    fontFamily: fonts.regular,
     fontSize: 14,
-    color: '#999',
-    marginBottom: 32,
+    color: colors.textMuted,
+    marginBottom: spacing.xl,
     textAlign: 'center',
   },
   input: {
-    backgroundColor: '#2a2a2a',
-    borderRadius: 8,
-    padding: 16,
-    color: '#fff',
+    backgroundColor: colors.bgElevated,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    color: colors.text,
+    fontFamily: fonts.medium,
     fontSize: 16,
-    marginBottom: 16,
+    marginBottom: spacing.md,
   },
   button: {
-    backgroundColor: '#00acc1',
-    borderRadius: 8,
-    padding: 16,
+    backgroundColor: colors.accent,
+    borderRadius: radius.sm,
+    padding: spacing.md,
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: spacing.xs,
   },
   buttonDisabled: {
     opacity: 0.6,
   },
   buttonText: {
-    color: '#fff',
+    color: colors.text,
+    fontFamily: fonts.bold,
     fontSize: 18,
-    fontWeight: '600',
   },
 });
