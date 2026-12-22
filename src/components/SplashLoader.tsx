@@ -1,6 +1,6 @@
-import React from 'react';
-import { View, Text, StyleSheet, Image, ActivityIndicator } from 'react-native';
-import { colors, spacing, fonts, radius } from '../theme';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { useColors, spacing, fonts, ThemeColors } from '../theme';
 
 interface Props {
   label?: string;
@@ -8,44 +8,46 @@ interface Props {
 
 /** Branded stand-in for a bare spinner on full-page loading states. */
 export default function SplashLoader({ label }: Props) {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   return (
     <View style={styles.container}>
-      <View style={styles.mark}>
-        <Image source={require('../../assets/adaptive-icon.png')} style={styles.markImage} />
-      </View>
-      <ActivityIndicator color={colors.accent2} style={styles.spinner} />
+      <Text style={styles.wordmark}>
+        jellyfin<Text style={styles.wordmarkDot}>·</Text>mobile
+      </Text>
+      <ActivityIndicator color={colors.accent} style={styles.spinner} />
       {label ? <Text style={styles.label}>{label}</Text> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.bg,
-  },
-  mark: {
-    width: 88,
-    height: 88,
-    borderRadius: radius.lg,
-    backgroundColor: colors.bgCard,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-  },
-  markImage: {
-    width: 60,
-    height: 60,
-  },
-  spinner: {
-    marginTop: spacing.xs,
-  },
-  label: {
-    marginTop: spacing.md,
-    color: colors.textMuted,
-    fontFamily: fonts.medium,
-    fontSize: 13,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.bg,
+    },
+    wordmark: {
+      fontFamily: fonts.extraBold,
+      fontSize: 22,
+      color: colors.text,
+      marginBottom: spacing.lg,
+      letterSpacing: 0.3,
+    },
+    wordmarkDot: {
+      color: colors.accent,
+    },
+    spinner: {
+      marginTop: spacing.xs,
+    },
+    label: {
+      marginTop: spacing.md,
+      color: colors.textMuted,
+      fontFamily: fonts.medium,
+      fontSize: 13,
+    },
+  });
+}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,9 +8,11 @@ import { jellyfinApi } from '../services/jellyfinApi';
 import ActionSheet from './ActionSheet';
 import CastSheet from './CastSheet';
 import FallbackImage from './FallbackImage';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, shadow, ThemeColors } from '../theme';
 
 export default function TopBar() {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const { user, logout } = useAuthStore();
   const { target } = useCastStore();
@@ -63,7 +65,7 @@ export default function TopBar() {
           </TouchableOpacity>
           <TouchableOpacity style={styles.avatarButton} onPress={() => setProfileOpen(true)}>
             <FallbackImage
-              uri={user?.PrimaryImageTag ? jellyfinApi.getImageUrl(user.Id, 'Primary') : null}
+              uri={user?.PrimaryImageTag ? jellyfinApi.getUserImageUrl(user.Id) : null}
               label={user?.Name}
               style={styles.avatar}
               contentFit="cover"
@@ -90,7 +92,8 @@ export default function TopBar() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   safeArea: {
     position: 'absolute',
     top: 0,
@@ -107,7 +110,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     height: 48,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(23,15,17,0.72)',
+    backgroundColor: colors.overlay,
+    ...shadow.floating,
   },
   right: {
     flexDirection: 'row',
@@ -155,8 +159,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   castBannerText: {
-    color: colors.text,
+    color: '#ffffff',
     fontFamily: fonts.semiBold,
     fontSize: 12,
   },
-});
+  });
+}

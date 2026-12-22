@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, shadow, ThemeColors } from '../theme';
 
 export interface ActionSheetItem {
   label: string;
@@ -19,6 +19,9 @@ interface ActionSheetProps {
 }
 
 export default function ActionSheet({ visible, onClose, title, subtitle, items }: ActionSheetProps) {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const handlePress = (item: ActionSheetItem) => {
     onClose();
     setTimeout(() => item.onPress(), 50);
@@ -61,7 +64,8 @@ export default function ActionSheet({ visible, onClose, title, subtitle, items }
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
@@ -75,6 +79,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgElevated,
     borderRadius: radius.lg,
     overflow: 'hidden',
+    ...shadow.floating,
   },
   header: {
     paddingHorizontal: spacing.md,
@@ -115,4 +120,5 @@ const styles = StyleSheet.create({
   itemTextDisabled: {
     color: colors.textFaint,
   },
-});
+  });
+}

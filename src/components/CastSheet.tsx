@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { jellyfinApi } from '../services/jellyfinApi';
 import { useCastStore } from '../store/castStore';
 import { SessionInfo } from '../types/jellyfin';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, shadow, ThemeColors } from '../theme';
 
 interface CastSheetProps {
   visible: boolean;
@@ -12,6 +12,8 @@ interface CastSheetProps {
 }
 
 export default function CastSheet({ visible, onClose }: CastSheetProps) {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [loading, setLoading] = useState(false);
   const { target, setTarget } = useCastStore();
@@ -78,7 +80,8 @@ export default function CastSheet({ visible, onClose }: CastSheetProps) {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
@@ -93,6 +96,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     overflow: 'hidden',
     maxHeight: 420,
+    ...shadow.floating,
   },
   header: {
     paddingHorizontal: spacing.md,
@@ -143,4 +147,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: spacing.lg,
   },
-});
+  });
+}

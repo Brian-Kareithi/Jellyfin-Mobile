@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing, radius, fonts } from '../theme';
+import { useColors, spacing, radius, fonts, shadow, ThemeColors } from '../theme';
 
 const TABS = [
   { key: 'home', label: 'Home', icon: '⌂', route: '/home' as const },
@@ -10,6 +10,8 @@ const TABS = [
 ];
 
 export default function BottomNav() {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -35,40 +37,43 @@ export default function BottomNav() {
   );
 }
 
-const styles = StyleSheet.create({
-  safeArea: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-  },
-  bar: {
-    flexDirection: 'row',
-    marginHorizontal: spacing.xl,
-    marginBottom: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(23,15,17,0.9)',
-    paddingVertical: spacing.sm,
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  icon: {
-    color: colors.textFaint,
-    fontSize: 18,
-  },
-  iconActive: {
-    color: colors.accent2,
-  },
-  label: {
-    color: colors.textFaint,
-    fontFamily: fonts.semiBold,
-    fontSize: 11,
-  },
-  labelActive: {
-    color: colors.accent2,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    safeArea: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      zIndex: 10,
+    },
+    bar: {
+      flexDirection: 'row',
+      marginHorizontal: spacing.xl,
+      marginBottom: spacing.sm,
+      borderRadius: radius.pill,
+      backgroundColor: colors.overlayStrong,
+      paddingVertical: spacing.sm,
+      ...shadow.floating,
+    },
+    tab: {
+      flex: 1,
+      alignItems: 'center',
+      gap: 2,
+    },
+    icon: {
+      color: colors.textFaint,
+      fontSize: 18,
+    },
+    iconActive: {
+      color: colors.accent,
+    },
+    label: {
+      color: colors.textFaint,
+      fontFamily: fonts.semiBold,
+      fontSize: 11,
+    },
+    labelActive: {
+      color: colors.accent,
+    },
+  });
+}
