@@ -1,26 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  ActivityIndicator,
   Alert,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/authStore';
 import { useLibraryOrderStore, applyLibraryOrder } from '../store/libraryOrderStore';
+import { useThemeStore, ThemeMode } from '../store/themeStore';
 import { jellyfinApi } from '../services/jellyfinApi';
 import { SystemInfo, UserDto, Library } from '../types/jellyfin';
-import { colors, spacing, radius, fonts, typography } from '../theme';
+import { useColors, spacing, radius, fonts, ThemeColors } from '../theme';
 import FallbackImage from '../components/FallbackImage';
 import SplashLoader from '../components/SplashLoader';
 
 export default function SettingsScreen() {
+  const colors = useColors();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const router = useRouter();
   const { user, serverUrl, logout } = useAuthStore();
   const { order, load: loadOrder, setOrder } = useLibraryOrderStore();
+  const { mode, setMode } = useThemeStore();
   const [serverInfo, setServerInfo] = useState<SystemInfo | null>(null);
   const [userInfo, setUserInfo] = useState<UserDto | null>(null);
   const [libraries, setLibraries] = useState<Library[]>([]);
@@ -132,7 +135,7 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <View style={styles.row}>
             <FallbackImage
-              uri={user?.PrimaryImageTag ? jellyfinApi.getImageUrl(user.Id, 'Primary') : null}
+              uri={user?.PrimaryImageTag ? jellyfinApi.getUserImageUrl(user.Id) : null}
               label={user?.Name}
               style={styles.avatar}
               contentFit="cover"
@@ -194,6 +197,28 @@ export default function SettingsScreen() {
         </View>
       </View>
 
+      {/* Appearance Section */}
+      <View style={styles.section}>
+        <Text style={styles.sectionLabel}>Appearance</Text>
+        <View style={[styles.card, styles.segmentCard]}>
+          {(['dark', 'light'] as ThemeMode[]).map((option) => {
+            const active = mode === option;
+            return (
+              <TouchableOpacity
+                key={option}
+                style={[styles.segmentButton, active && styles.segmentButtonActive]}
+                onPress={() => setMode(option)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.segmentButtonText, active && styles.segmentButtonTextActive]}>
+                  {option === 'dark' ? 'Dark' : 'Light'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+
       {/* About Section */}
       <View style={styles.section}>
         <Text style={styles.sectionLabel}>About</Text>
@@ -237,13 +262,14 @@ export default function SettingsScreen() {
       </TouchableOpacity>
 
       <Text style={styles.footer}>
-        JellyfinMobile is not affiliated with the Jellyfin project.
+        JellyfinMobile is not affiliated with the Jellyfin project.{'\n'}Built by Brian.
       </Text>
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -413,5 +439,29 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: spacing.xl,
     paddingHorizontal: spacing.xl,
+    lineHeight: 18,
   },
-});
+  segmentCard: {
+    flexDirection: 'row',
+    padding: spacing.xs,
+    gap: spacing.xs,
+  },
+  segmentButton: {
+    flex: 1,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+  },
+  segmentButtonActive: {
+    backgroundColor: colors.accent,
+  },
+  segmentButtonText: {
+    color: colors.textMuted,
+    fontFamily: fonts.semiBold,
+    fontSize: 14,
+  },
+  segmentButtonTextActive: {
+    color: '#ffffff',
+  },
+  });
+}
