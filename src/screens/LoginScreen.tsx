@@ -70,17 +70,21 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <View style={styles.backdropAccent} pointerEvents="none" />
+
+      <TouchableOpacity onPress={handleBack} style={styles.backButton} activeOpacity={0.8}>
+        <Text style={styles.backButtonText}>{'<'}</Text>
+      </TouchableOpacity>
+
       <View style={styles.logoMark}>
         <Image source={require('../../assets/adaptive-icon.png')} style={styles.logoMarkImage} />
       </View>
 
       <View style={styles.card}>
-        <TouchableOpacity onPress={handleBack} style={styles.backButton}>
-          <Text style={styles.backText}>{'< Back'}</Text>
-        </TouchableOpacity>
-
         <Text style={styles.title}>Sign In</Text>
-        <Text style={styles.subtitle} numberOfLines={1}>{serverUrl}</Text>
+        <View style={styles.serverChip}>
+          <Text style={styles.serverChipText} numberOfLines={1}>{serverUrl}</Text>
+        </View>
 
         <TextInput
           style={styles.input}
@@ -127,11 +131,38 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     justifyContent: 'center',
     padding: spacing.lg,
+    overflow: 'hidden',
+  },
+  backdropAccent: {
+    position: 'absolute',
+    top: -140,
+    alignSelf: 'center',
+    width: 420,
+    height: 420,
+    borderRadius: 210,
+    backgroundColor: colors.bgElevated,
+    opacity: 0.6,
+  },
+  backButton: {
+    position: 'absolute',
+    top: spacing.xl,
+    left: spacing.lg,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.bgCard,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  backButtonText: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: 18,
   },
   logoMark: {
     alignSelf: 'center',
-    width: 80,
-    height: 80,
+    width: 88,
+    height: 88,
     borderRadius: radius.lg,
     backgroundColor: colors.bgCard,
     justifyContent: 'center',
@@ -139,41 +170,40 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   logoMarkImage: {
-    width: 56,
-    height: 56,
+    width: 62,
+    height: 62,
   },
   card: {
     backgroundColor: colors.bgCard,
     borderRadius: radius.lg,
     padding: spacing.lg,
   },
-  backButton: {
-    marginBottom: spacing.md,
-  },
-  backText: {
-    color: colors.accent2,
-    fontFamily: fonts.semiBold,
-    fontSize: 16,
-  },
   title: {
     fontFamily: fonts.extraBold,
     fontSize: 28,
     color: colors.text,
-    marginBottom: spacing.xs,
+    marginBottom: spacing.sm,
     textAlign: 'center',
   },
-  subtitle: {
-    fontFamily: fonts.regular,
-    fontSize: 14,
+  serverChip: {
+    alignSelf: 'center',
+    backgroundColor: colors.bgElevated,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.lg,
+    maxWidth: '100%',
+  },
+  serverChipText: {
+    fontFamily: fonts.medium,
+    fontSize: 12,
     color: colors.textMuted,
-    marginBottom: spacing.xl,
-    textAlign: 'center',
   },
   input: {
     backgroundColor: colors.bgElevated,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
     padding: spacing.md,
     color: colors.text,
     fontFamily: fonts.medium,
@@ -182,7 +212,7 @@ const styles = StyleSheet.create({
   },
   button: {
     backgroundColor: colors.accent,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     padding: spacing.md,
     alignItems: 'center',
     marginTop: spacing.xs,
