@@ -1,32 +1,37 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   RefreshControl,
+  Dimensions,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
+  ScrollViewInstance,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAuthStore } from '../store/authStore';
 import { jellyfinApi } from '../services/jellyfinApi';
 import { MediaItem, Library } from '../types/jellyfin';
 import { FlashList } from '@shopify/flash-list';
+import { useLibraryOrderStore, applyLibraryOrder } from '../store/libraryOrderStore';
+import TopBar from '../components/TopBar';
+import BottomNav from '../components/BottomNav';
+import FallbackImage from '../components/FallbackImage';
+import { colors, spacing, radius, fonts, typography, formatRuntime } from '../theme';
 
 type ViewMode = 'dashboard' | 'library';
 
-const COLLECTION_COLORS: Record<string, string> = {
-  movies: '#e74c3c',
-  tvshows: '#9b59b6',
-  music: '#2ecc71',
-  books: '#f39c12',
-  homevideos: '#1abc9c',
-  boxsets: '#3498db',
-  photos: '#1abc9c',
-  playlists: '#e67e22',
-};
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const HERO_HEIGHT = SCREEN_HEIGHT * 0.72;
+const HERO_INTERVAL_MS = 2200;
+
+function heroImageUrl(item: MediaItem): string {
+  const hasBackdrop = (item.BackdropImageTags && item.BackdropImageTags.length > 0) || !!item.ImageTags?.Backdrop;
+  return jellyfinApi.getImageUrl(item.Id, hasBackdrop ? 'Backdrop' : 'Primary');
+}
 
 const COLLECTION_LABELS: Record<string, string> = {
   movies: 'Movies',
@@ -39,13 +44,6 @@ const COLLECTION_LABELS: Record<string, string> = {
   playlists: 'Playlists',
 };
 
-function getCollectionColor(collectionType?: string): string {
-  if (collectionType && COLLECTION_COLORS[collectionType]) {
-    return COLLECTION_COLORS[collectionType];
-  }
-  return '#555';
-}
-
 function getCollectionLabel(collectionType?: string): string {
   if (collectionType && COLLECTION_LABELS[collectionType]) {
     return COLLECTION_LABELS[collectionType];
@@ -54,31 +52,85 @@ function getCollectionLabel(collectionType?: string): string {
 }
 
 export default function HomeScreen() {
+  const [heroItems, setHeroItems] = useState<MediaItem[]>([]);
   const [continueWatching, setContinueWatching] = useState<MediaItem[]>([]);
+  const [nextUp, setNextUp] = useState<MediaItem[]>([]);
   const [libraries, setLibraries] = useState<Library[]>([]);
+  const [recentByType, setRecentByType] = useState<{ label: string; data: MediaItem[] }[]>([]);
   const [selectedLibrary, setSelectedLibrary] = useState<Library | null>(null);
   const [libraryItems, setLibraryItems] = useState<MediaItem[]>([]);
   const [loadingLibItems, setLoadingLibItems] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>('dashboard');
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const heroScrollRef = useRef<ScrollViewInstance>(null);
   const router = useRouter();
-  const { user, logout } = useAuthStore();
+  const { order: libraryOrder, load: loadLibraryOrder } = useLibraryOrderStore();
+
+  useEffect(() => {
+    if (heroItems.length <= 1 || heroPaused) return;
+    const timer = setInterval(() => {
+      setHeroIndex((prev) => {
+        const next = (prev + 1) % heroItems.length;
+        heroScrollRef.current?.scrollTo({ x: next * SCREEN_WIDTH, animated: true });
+        return next;
+      });
+    }, HERO_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [heroItems.length, heroPaused]);
+
+  const handleHeroMomentumEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+    setHeroIndex(index);
+  };
+
+  const toggleHeroPause = () => setHeroPaused((p) => !p);
 
   const loadData = useCallback(async () => {
     try {
-      const [continueData, libs] = await Promise.all([
+      const [continueData, libs, nextUpData] = await Promise.all([
         jellyfinApi.getContinueWatching(),
         jellyfinApi.getLibraries(),
+        jellyfinApi.getNextUp(),
+        loadLibraryOrder(),
       ]);
       setContinueWatching(continueData);
       setLibraries(libs);
+      setNextUp(nextUpData);
+
+      const movieLib = libs.find((l) => l.CollectionType === 'movies');
+      const tvLib = libs.find((l) => l.CollectionType === 'tvshows');
+      const musicLib = libs.find((l) => l.CollectionType === 'music');
+
+      const [allRecent, movieRecent, tvRecent, musicRecent] = await Promise.all([
+        jellyfinApi.getLatestMedia(),
+        movieLib ? jellyfinApi.getLatestMedia(movieLib.Id) : Promise.resolve([]),
+        tvLib ? jellyfinApi.getLatestMedia(tvLib.Id) : Promise.resolve([]),
+        musicLib ? jellyfinApi.getLatestMedia(musicLib.Id) : Promise.resolve([]),
+      ]);
+
+      setRecentByType(
+        [
+          { label: 'Recently Added: TV Shows', data: tvRecent },
+          { label: 'Recently Added: Movies', data: movieRecent },
+          { label: 'Recently Added: Music', data: musicRecent },
+          { label: 'Recently Added', data: allRecent },
+        ].filter((s) => s.data.length > 0)
+      );
+
+      const featured = allRecent.filter((i) => i.Type === 'Movie' || i.Type === 'Series').slice(0, 5);
+      setHeroItems(featured.length > 0 ? featured : allRecent.slice(0, 5));
     } catch (error: any) {
       const status = error?.status || '';
       const body = error?.body || '';
       const url = error?.url || '';
       console.error('Home data error:', status, url, body.slice(0, 500));
+    } finally {
+      setLoading(false);
     }
-  }, []);
+  }, [loadLibraryOrder]);
 
   useEffect(() => {
     loadData();
@@ -118,130 +170,220 @@ export default function HomeScreen() {
     setLibraryItems([]);
   };
 
-  const handleLogout = () => {
-    logout();
-  };
-
   const renderMediaCard = ({ item }: { item: MediaItem }) => (
-    <TouchableOpacity style={styles.mediaCard} activeOpacity={0.7}>
-      <Image
-        source={{ uri: jellyfinApi.getImageUrl(item.Id, 'Primary') }}
+    <TouchableOpacity
+      style={styles.mediaCard}
+      activeOpacity={0.7}
+      onPress={() => router.push(`/item/${item.Id}`)}
+    >
+      <FallbackImage
+        uri={jellyfinApi.getImageUrl(item.Id, 'Primary')}
+        label={item.Name}
         style={styles.mediaImage}
+        contentFit="cover"
+        transition={150}
       />
       <View style={styles.mediaInfo}>
         <Text style={styles.mediaTitle} numberOfLines={1}>
-          {item.Name}
+          {item.Type === 'Episode' ? item.SeriesName || item.Name : item.Name}
         </Text>
         {item.ProductionYear ? (
           <Text style={styles.mediaYear}>{item.ProductionYear}</Text>
         ) : null}
       </View>
+      {item.UserData && item.UserData.PlayedPercentage ? (
+        <View style={styles.progressTrack}>
+          <View style={[styles.progressFill, { width: `${item.UserData.PlayedPercentage}%` }]} />
+        </View>
+      ) : null}
     </TouchableOpacity>
   );
 
+  const orderedLibraries = applyLibraryOrder(libraries, libraryOrder);
+
   const renderLibraryCard = (library: Library) => {
-    const color = getCollectionColor(library.CollectionType);
     const label = getCollectionLabel(library.CollectionType);
+    const selected = selectedLibrary?.Id === library.Id;
     return (
       <TouchableOpacity
         key={library.Id}
-        style={[
-          styles.libraryCard,
-          selectedLibrary?.Id === library.Id && styles.libraryCardSelected,
-          { borderColor: color },
-        ]}
+        style={styles.libraryCard}
         onPress={() => handleLibraryPress(library)}
         activeOpacity={0.7}
       >
-        <View style={[styles.libraryIconCircle, { backgroundColor: color }]}>
-          <Text style={styles.libraryIconText}>{label[0]}</Text>
+        <View style={[styles.libraryImageWrap, selected && styles.libraryImageWrapSelected]}>
+          <FallbackImage
+            uri={library.ImageTags?.Primary ? jellyfinApi.getImageUrl(library.Id, 'Primary') : null}
+            label={label}
+            style={styles.libraryImage}
+            contentFit="cover"
+          />
         </View>
         <Text style={styles.libraryName} numberOfLines={1}>{library.Name}</Text>
-        <Text style={styles.libraryType}>{label}</Text>
       </TouchableOpacity>
     );
   };
 
-  const renderSection = (title: string, data: MediaItem[]) => (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {data.length > 0 ? (
+  const renderSection = (title: string, data: MediaItem[]) =>
+    data.length > 0 ? (
+      <View style={styles.section} key={title}>
+        <Text style={styles.sectionTitle}>{title}</Text>
         <FlashList
           data={data}
           renderItem={renderMediaCard}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.listContainer}
-          estimatedItemSize={200}
         />
-      ) : (
-        <Text style={styles.emptyText}>Nothing here yet</Text>
-      )}
-    </View>
-  );
+      </View>
+    ) : null;
+
+  const renderHero = () => {
+    if (heroItems.length === 0) return null;
+    return (
+      <View style={styles.hero}>
+        <ScrollView
+          ref={heroScrollRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onMomentumScrollEnd={handleHeroMomentumEnd}
+        >
+          {heroItems.map((item) => {
+            const metaParts = [
+              item.ProductionYear ? String(item.ProductionYear) : null,
+              formatRuntime(item.RunTimeTicks) || null,
+              item.OfficialRating || null,
+            ].filter(Boolean);
+            return (
+              <View key={item.Id} style={styles.heroSlide}>
+                <FallbackImage
+                  uri={heroImageUrl(item)}
+                  label={item.Name}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  transition={200}
+                />
+                <TouchableOpacity
+                  style={StyleSheet.absoluteFill}
+                  activeOpacity={1}
+                  onPress={toggleHeroPause}
+                />
+                <View style={styles.heroOverlay} pointerEvents="box-none">
+                  {heroPaused && (
+                    <View style={styles.heroPauseBadge} pointerEvents="none">
+                      <Text style={styles.heroPauseBadgeText}>⏸</Text>
+                    </View>
+                  )}
+                  {heroItems.length > 1 && (
+                    <View style={styles.heroDots} pointerEvents="none">
+                      {heroItems.map((dotItem, i) => (
+                        <View key={dotItem.Id} style={[styles.heroDot, i === heroIndex && styles.heroDotActive]} />
+                      ))}
+                    </View>
+                  )}
+                  <TouchableOpacity onPress={() => router.push(`/item/${item.Id}`)} activeOpacity={0.8}>
+                    <Text style={styles.heroTitle} numberOfLines={2}>{item.Name}</Text>
+                  </TouchableOpacity>
+                  {metaParts.length > 0 && (
+                    <View style={styles.heroMetaRow}>
+                      {metaParts.map((m, i) => (
+                        <React.Fragment key={m}>
+                          {i > 0 && <Text style={styles.heroMetaDot}>•</Text>}
+                          <Text style={styles.heroMetaText}>{m}</Text>
+                        </React.Fragment>
+                      ))}
+                      {item.CommunityRating ? (
+                        <>
+                          <Text style={styles.heroMetaDot}>•</Text>
+                          <Text style={styles.heroRating}>★ {item.CommunityRating.toFixed(1)}</Text>
+                        </>
+                      ) : null}
+                    </View>
+                  )}
+                  {item.Genres && item.Genres.length > 0 && (
+                    <Text style={styles.heroGenres} numberOfLines={1}>{item.Genres.join(' · ')}</Text>
+                  )}
+                  <View style={styles.heroButtonRow}>
+                    <TouchableOpacity
+                      style={styles.heroPlayButton}
+                      onPress={() => router.push(`/player/${item.Id}`)}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.heroPlayIcon}>▶</Text>
+                      <Text style={styles.heroPlayText}>Play</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.heroInfoButton}
+                      onPress={() => router.push(`/item/${item.Id}`)}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={styles.heroInfoText}>Details</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            );
+          })}
+        </ScrollView>
+      </View>
+    );
+  };
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          {viewMode === 'library' ? (
-            <TouchableOpacity onPress={handleBackToDashboard}>
-              <Text style={styles.backText}>{'< Dashboard'}</Text>
-            </TouchableOpacity>
-          ) : (
-            <>
-              <Text style={styles.welcomeText}>Welcome back,</Text>
-              <Text style={styles.userName}>{user?.Name || 'Guest'}</Text>
-            </>
-          )}
-        </View>
-        <View style={styles.headerActions}>
-          <TouchableOpacity onPress={() => router.push('/settings')} style={styles.iconButton}>
-            <Text style={styles.settingsIcon}>[=]</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleLogout} style={styles.iconButton}>
-            <Text style={styles.logoutText}>Logout</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <TopBar />
 
-      {viewMode === 'dashboard' ? (
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={colors.accent2} />
+        </View>
+      ) : viewMode === 'dashboard' ? (
         <ScrollView
           style={styles.content}
           showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.dashboardContent}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor="#00acc1"
+              tintColor={colors.accent2}
             />
           }
         >
-          {continueWatching.length > 0 && renderSection('Continue Watching', continueWatching)}
+          {renderHero()}
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Your Libraries</Text>
-            {libraries.length > 0 ? (
+            {orderedLibraries.length > 0 ? (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.listContainer}
               >
-                {libraries.map(renderLibraryCard)}
+                {orderedLibraries.map(renderLibraryCard)}
               </ScrollView>
             ) : (
               <Text style={styles.emptyText}>No libraries found</Text>
             )}
           </View>
+
+          {renderSection('Continue Watching', continueWatching)}
+          {renderSection('Next Up', nextUp)}
+          {recentByType.map((s) => renderSection(s.label, s.data))}
         </ScrollView>
       ) : (
         <View style={styles.content}>
           <View style={styles.libraryHeader}>
+            <TouchableOpacity onPress={handleBackToDashboard}>
+              <Text style={styles.backText}>{'< Home'}</Text>
+            </TouchableOpacity>
             <Text style={styles.sectionTitle}>{selectedLibrary?.Name}</Text>
+            <View style={{ width: 50 }} />
           </View>
           {loadingLibItems ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#00acc1" />
+              <ActivityIndicator size="large" color={colors.accent2} />
             </View>
           ) : libraryItems.length > 0 ? (
             <FlashList
@@ -250,7 +392,6 @@ export default function HomeScreen() {
               numColumns={3}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.gridContainer}
-              estimatedItemSize={200}
             />
           ) : (
             <View style={styles.loadingContainer}>
@@ -259,6 +400,8 @@ export default function HomeScreen() {
           )}
         </View>
       )}
+
+      <BottomNav />
     </View>
   );
 }
@@ -266,151 +409,241 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    padding: 20,
-    paddingTop: 60,
-    backgroundColor: '#1a1a1a',
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  welcomeText: {
-    color: '#999',
-    fontSize: 14,
-  },
-  userName: {
-    color: '#fff',
-    fontSize: 24,
-    fontWeight: 'bold',
-    marginTop: 4,
-  },
-  backText: {
-    color: '#00acc1',
-    fontSize: 16,
-    marginTop: 8,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconButton: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  settingsIcon: {
-    color: '#00acc1',
-    fontSize: 20,
-  },
-  logoutText: {
-    color: '#00acc1',
-    fontSize: 14,
+    backgroundColor: colors.bg,
   },
   content: {
     flex: 1,
   },
-  section: {
-    marginTop: 24,
-  },
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginLeft: 16,
-    marginBottom: 12,
-  },
-  listContainer: {
-    paddingLeft: 16,
-    paddingRight: 8,
-  },
-  gridContainer: {
-    paddingHorizontal: 8,
-    paddingBottom: 20,
-  },
-  mediaCard: {
-    width: 120,
-    marginRight: 12,
-  },
-  mediaImage: {
-    width: 120,
-    height: 180,
-    borderRadius: 8,
-    backgroundColor: '#2a2a2a',
-  },
-  mediaInfo: {
-    marginTop: 8,
-  },
-  mediaTitle: {
-    color: '#fff',
-    fontSize: 12,
-    textAlign: 'center',
-  },
-  mediaYear: {
-    color: '#666',
-    fontSize: 11,
-    textAlign: 'center',
-    marginTop: 2,
-  },
-  libraryCard: {
-    width: 130,
-    backgroundColor: '#1a1a1a',
-    borderRadius: 12,
-    padding: 16,
-    marginRight: 12,
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#333',
-  },
-  libraryCardSelected: {
-    borderColor: '#00acc1',
-    backgroundColor: '#1a2a2e',
-  },
-  libraryIconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  libraryIconText: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  libraryName: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  libraryType: {
-    color: '#666',
-    fontSize: 11,
-    textAlign: 'center',
-  },
-  libraryHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingRight: 16,
-    marginTop: 24,
+  dashboardContent: {
+    paddingBottom: 140,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  emptyText: {
-    color: '#666',
+  hero: {
+    width: SCREEN_WIDTH,
+    height: HERO_HEIGHT,
+  },
+  heroSlide: {
+    width: SCREEN_WIDTH,
+    height: HERO_HEIGHT,
+    backgroundColor: colors.bgElevated,
+  },
+  heroOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+    backgroundColor: 'rgba(23,15,17,0.55)',
+  },
+  heroTitle: {
+    ...typography.display,
+    fontSize: 28,
+    color: colors.text,
+  },
+  heroMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    flexWrap: 'wrap',
+  },
+  heroMetaText: {
+    color: colors.textMuted,
+    fontFamily: fonts.medium,
+    fontSize: 13,
+  },
+  heroMetaDot: {
+    color: colors.textFaint,
+    marginHorizontal: spacing.sm,
+  },
+  heroRating: {
+    color: colors.accent2,
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+  },
+  heroGenres: {
+    color: colors.textFaint,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    marginTop: spacing.xs,
+  },
+  heroButtonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.md,
+    gap: spacing.sm,
+  },
+  heroPlayButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.accent,
+    borderRadius: radius.pill,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
+  },
+  heroPlayIcon: {
+    color: colors.accent2,
+    fontSize: 14,
+  },
+  heroPlayText: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: 15,
+  },
+  heroInfoButton: {
+    backgroundColor: 'rgba(226,252,239,0.14)',
+    borderRadius: radius.pill,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  heroInfoText: {
+    color: colors.text,
+    fontFamily: fonts.bold,
+    fontSize: 15,
+  },
+  heroPauseBadge: {
+    position: 'absolute',
+    top: -60,
+    alignSelf: 'center',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(23,15,17,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  heroPauseBadgeText: {
+    color: colors.text,
+    fontSize: 22,
+  },
+  heroDots: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: spacing.sm,
+  },
+  heroDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(226,252,239,0.35)',
+  },
+  heroDotActive: {
+    backgroundColor: colors.accent2,
+    width: 18,
+  },
+  section: {
+    marginTop: spacing.lg,
+  },
+  sectionTitle: {
+    ...typography.subtitle,
+    fontSize: 20,
+    color: colors.text,
+    marginLeft: spacing.md,
+    marginBottom: spacing.md,
+  },
+  listContainer: {
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
+  },
+  gridContainer: {
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.lg,
+  },
+  mediaCard: {
+    width: 120,
+    marginRight: spacing.md,
+  },
+  mediaImage: {
+    width: 120,
+    height: 180,
+    borderRadius: radius.sm,
+    backgroundColor: colors.bgCard,
+  },
+  mediaInfo: {
+    marginTop: spacing.sm,
+  },
+  mediaTitle: {
+    color: colors.text,
+    fontFamily: fonts.semiBold,
+    fontSize: 12,
     textAlign: 'center',
-    marginVertical: 20,
+  },
+  mediaYear: {
+    color: colors.textFaint,
+    fontFamily: fonts.regular,
+    fontSize: 11,
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  progressTrack: {
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.bgCard,
+    marginTop: spacing.xs,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: 3,
+    backgroundColor: colors.accent,
+  },
+  libraryCard: {
+    width: 130,
+    marginRight: spacing.md,
+    alignItems: 'center',
+  },
+  libraryImageWrap: {
+    borderRadius: radius.md,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  libraryImageWrapSelected: {
+    borderColor: colors.accent,
+  },
+  libraryImage: {
+    width: 130,
+    height: 80,
+    borderRadius: radius.md,
+    backgroundColor: colors.bgCard,
+  },
+  libraryImagePlaceholder: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  libraryIconText: {
+    color: colors.accent2,
+    fontFamily: fonts.extraBold,
+    fontSize: 24,
+  },
+  libraryName: {
+    color: colors.text,
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+  },
+  libraryHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    marginTop: 100,
+    marginBottom: spacing.sm,
+  },
+  backText: {
+    color: colors.accent2,
+    fontFamily: fonts.semiBold,
+    fontSize: 16,
+  },
+  emptyText: {
+    color: colors.textFaint,
+    fontFamily: fonts.medium,
+    textAlign: 'center',
+    marginVertical: spacing.lg,
     fontSize: 14,
   },
 });

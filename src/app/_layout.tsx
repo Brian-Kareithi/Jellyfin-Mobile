@@ -1,36 +1,79 @@
 import { Stack } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { View, ActivityIndicator } from 'react-native';
+import { useDownloadStore } from '../store/downloadStore';
+import { useServersStore } from '../store/serversStore';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import * as SplashScreen from 'expo-splash-screen';
+import {
+  useFonts,
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+} from '@expo-google-fonts/manrope';
+import { colors } from '../theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
   const { loadStoredData } = useAuthStore();
-  const [isLoading, setIsLoading] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
+  const [fontsLoaded] = useFonts({
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
+  });
 
   useEffect(() => {
-    loadStoredData().finally(() => setIsLoading(false));
+    loadStoredData().finally(() => setAuthReady(true));
+    useDownloadStore.getState().hydrate();
+    useServersStore.getState().load();
   }, []);
 
-  if (isLoading) {
-    return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' }}>
-        <ActivityIndicator size="large" color="#00acc1" />
-      </View>
-    );
+  const ready = authReady && fontsLoaded;
+
+  const hideSplash = useCallback(async () => {
+    if (ready) {
+      await SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [ready]);
+
+  useEffect(() => {
+    hideSplash();
+  }, [hideSplash]);
+
+  if (!ready) {
+    return null;
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="server-setup" />
-        <Stack.Screen name="login" />
-        <Stack.Screen name="home" />
-        <Stack.Screen name="settings" />
-      </Stack>
-    </QueryClientProvider>
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <View style={{ flex: 1, backgroundColor: colors.bg }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="server-setup" />
+            <Stack.Screen name="login" />
+            <Stack.Screen name="home" />
+            <Stack.Screen name="settings" />
+            <Stack.Screen name="item/[id]" />
+            <Stack.Screen name="player/[id]" options={{ presentation: 'fullScreenModal' }} />
+            <Stack.Screen name="downloads" />
+            <Stack.Screen name="search" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="dashboard" />
+            <Stack.Screen name="quick-connect" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="select-server" />
+          </Stack>
+        </View>
+      </QueryClientProvider>
+    </SafeAreaProvider>
   );
 }
